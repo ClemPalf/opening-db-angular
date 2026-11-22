@@ -98,4 +98,16 @@
   [role='alert'] {
     color: var(--error);
   }
+  dialog {
+    width: min(400px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 24px;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+  }
+  dialog::backdrop {
+    background: #0008;
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importRepertoire } from './repertoire';
+import { exportRepertoire, importRepertoire, playMove } from './repertoire';
 
 describe('importRepertoire', () => {
   it('attaches an alternative to the position before the move it replaces', () => {
@@ -28,5 +28,30 @@ describe('importRepertoire', () => {
   it('rejects empty and multiple-game imports', () => {
     expect(() => importRepertoire('')).toThrow('Paste a PGN');
     expect(() => importRepertoire('1. d4 *\n\n1. e4 *')).toThrow('one PGN game');
+  });
+});
+
+describe('editing and exporting', () => {
+  it('round trips a black-to-move setup with nested variations and annotations', () => {
+    const root = importRepertoire(
+      '[SetUp "1"]\n[FEN "8/8/8/8/8/3k4/8/3K4 b - - 0 40"]\n\n' +
+        '40... Ke3 $1 {Main ( move )} (40... Kc3 41. Ke2 (41. Kc1) Kd4) 41. Ke1 *',
+    );
+    expect(importRepertoire(exportRepertoire(root))).toEqual(root);
+    expect(root.continuations[0].nags).toEqual(['$1']);
+    expect(importRepertoire(exportRepertoire({ ...root, continuations: [] }), true).fen).toBe(
+      root.fen,
+    );
+  });
+
+  it('applies castling, en passant and underpromotion and rejects illegal coordinates', () => {
+    const castle = playMove('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', { from: 'e1', to: 'g1' });
+    expect(castle.move).toBe('O-O');
+    expect(castle.fen).toContain('R4RK1');
+    const capture = playMove('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2', { from: 'e5', to: 'd6' });
+    expect(capture.fen).toContain('/3P4/8/');
+    const fen = '4k3/P7/8/8/8/8/8/4K3 w - - 0 1';
+    expect(playMove(fen, { from: 'a7', to: 'a8', promotion: 'n' }).move).toBe('a8=N');
+    expect(() => playMove(fen, { from: 'a7', to: 'a8' })).toThrow();
   });
 });

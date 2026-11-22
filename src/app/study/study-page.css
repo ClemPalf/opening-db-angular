@@ -21,6 +21,20 @@ main {
   font-size: 1.5rem;
 }
 
+.toolbar .external-analysis {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  width: auto;
+  margin-inline-start: auto;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  font:
+    600 0.875rem system-ui,
+    sans-serif;
+}
+
 .unavailable {
   padding-inline: 16px;
 }
@@ -56,7 +70,7 @@ p {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 16px;
+  padding: 16px 16px 12px;
 }
 
 .board-frame {
@@ -80,8 +94,8 @@ app-chessboard {
   flex-wrap: wrap;
   width: fit-content;
   gap: 4px;
-  margin: 12px auto 0;
-  padding: 6px 8px;
+  margin: 24px auto 0;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--panel);
@@ -94,8 +108,8 @@ app-chessboard {
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  background: var(--tonal);
-  color: var(--on-tonal);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
   font:
     1.25rem/1 system-ui,
     sans-serif;
@@ -139,10 +153,31 @@ app-chessboard {
   background: var(--panel);
 }
 
+.panel-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 32px);
+  min-height: 48px;
+  margin: -16px -16px 12px;
+  padding: 0 16px;
+  color: var(--ink);
+  background: var(--divider);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 19px 19px 0 0;
+  font-family: system-ui, sans-serif;
+  text-align: start;
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.played-moves {
+  margin-top: 14px;
 }
 
 .move-list {
@@ -153,11 +188,17 @@ app-chessboard {
   margin: 0;
 }
 
-.move-list button {
-  width: 100%;
-  padding: 14px;
+.move-list li {
+  display: flex;
+  align-items: center;
   border: 1px solid var(--border);
   border-radius: 18px;
+}
+
+.move-list .move {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
   color: var(--ink);
   background: transparent;
   text-align: start;
@@ -170,16 +211,55 @@ app-chessboard {
   background: var(--divider);
 }
 
-.move-list span {
+.move-list .move > span {
   display: inline-block;
   border-radius: 8px;
   background: var(--divider);
   padding: 10px 12px;
 }
 
-.move-list .primary span {
+.move-list .primary {
   color: var(--on-tonal);
   background: var(--tonal);
+}
+
+.move .number {
+  margin-inline-end: 4px;
+}
+
+.move small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+  font-weight: 400;
+}
+
+.move-action {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+}
+
+.move-action.remove {
+  color: var(--error);
+}
+
+.move-action svg {
+  width: 20px;
+}
+
+.pending {
+  border-style: dashed;
+}
+
+dialog textarea {
+  width: 100%;
+  resize: vertical;
+  margin: 8px 0 16px;
 }
 
 [aria-current='step'] {

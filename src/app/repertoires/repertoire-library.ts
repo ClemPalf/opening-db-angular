@@ -1,5 +1,5 @@
 import { DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
-import { importRepertoire, type StudyPosition } from '../study/repertoire';
+import { exportRepertoire, importRepertoire, type StudyPosition } from '../study/repertoire';
 
 export type RepertoireSide = 'white' | 'black';
 
@@ -48,6 +48,18 @@ export class RepertoireLibrary {
 
   remove(id: string): void {
     this.save((entries) => entries.filter((entry) => entry.id !== id));
+  }
+
+  saveStudy(previous: SavedRepertoire, root: StudyPosition): void {
+    const pgn = exportRepertoire(root);
+    const moveCount = countMoves(importRepertoire(pgn, true));
+    this.save((entries) => {
+      const latest = entries.find(({ id }) => id === previous.id);
+      if (!latest || latest.pgn !== previous.pgn) {
+        throw new Error('This repertoire changed in another tab. Reopen it before editing.');
+      }
+      return entries.map((entry) => (entry === latest ? { ...entry, pgn, moveCount } : entry));
+    });
   }
 
   private reload(): void {

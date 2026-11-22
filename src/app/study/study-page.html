@@ -2,6 +2,16 @@
   <header class="toolbar">
     <a routerLink="/" aria-label="Back to repertoires" title="Back to repertoires">←</a>
     <h1 #pageHeading tabindex="-1">{{ title() }}</h1>
+    @if (lichessUrl(); as url) {
+      <a
+        class="external-analysis"
+        [href]="url"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Analyze on Lichess (opens in a new tab)"
+        ><span aria-hidden="true">↗</span> Lichess</a
+      >
+    }
   </header>
 
   @if (position(); as current) {
@@ -17,6 +27,8 @@
             [fen]="current.fen"
             [flipped]="flipped()"
             [lastMove]="current.moveSquares"
+            [editable]="!!entry()"
+            (movePlayed)="play($event)"
           />
         </div>
 
@@ -31,7 +43,7 @@
             aria-label="Go to start"
             aria-keyshortcuts="Home"
             title="Go to start"
-            [disabled]="path().length === 1"
+            [disabled]="displayedPath().length === 1"
             (click)="rewind(0)"
           >
             <span aria-hidden="true">⇤</span>
@@ -41,8 +53,8 @@
             aria-label="Previous move"
             aria-keyshortcuts="ArrowLeft"
             title="Previous move"
-            [disabled]="path().length === 1"
-            (click)="rewind(path().length - 2)"
+            [disabled]="displayedPath().length === 1"
+            (click)="rewind(displayedPath().length - 2)"
           >
             <span aria-hidden="true">‹</span>
           </button>
@@ -96,23 +108,36 @@
         (keydown)="resizeWithKeyboard($event)"
       ></div>
       <div class="card">
-        <nav aria-label="Moves played" class="button-row" tabindex="-1" #playedMoves>
-          @for (node of path(); track $index; let index = $index; let last = $last) {
-            <button
-              type="button"
-              class="secondary"
-              [attr.aria-current]="last ? 'step' : null"
-              (click)="rewind(index)"
-            >
-              {{ node.move ?? 'Start' }}
-            </button>
-          }
-        </nav>
-
+        <button
+          class="panel-back"
+          type="button"
+          [disabled]="displayedPath().length === 1"
+          (click)="rewind(displayedPath().length - 2); playedMoves.focus()"
+        >
+          <span aria-hidden="true">←</span> Back
+        </button>
         @if (current.comment; as comment) {
           <p>{{ comment }}</p>
         }
-        @if (current.continuations.length) {
+        @if (editError() && !edit()) {
+          <p role="alert">{{ editError() }}</p>
+        }
+        @if (pending().length) {
+          <h2>Unsaved moves</h2>
+          <p role="status">
+            @if (!savableCount()) {
+              Play a reply for your side to save this line.
+            } @else if (savableCount() < pending().length) {
+              The last opponent move will stay unsaved until you play a reply.
+            }
+          </p>
+          <div class="button-row">
+            <button type="button" [disabled]="!savableCount()" (click)="savePending()">
+              Save {{ savableCount() === 1 ? 'move' : 'moves' }}
+            </button>
+            <button type="button" class="secondary" (click)="discardPending()">Discard</button>
+          </div>
+        } @else if (current.continuations.length) {
           <h2>
             {{
               isRepertoireTurn()
@@ -121,21 +146,77 @@
             }}
           </h2>
           <ul class="move-list">
-            @for (next of current.continuations; track next; let first = $first) {
-              <li>
-                <button
-                  type="button"
-                  [class.primary]="first && isRepertoireTurn()"
-                  (click)="choose(next)"
-                >
-                  <span>{{ next.move }}</span>
+            @for (next of current.continuations; track $index; let first = $first) {
+              <li [class.primary]="first && isRepertoireTurn()">
+                <button type="button" class="move" (click)="choose(next)">
+                  <span>
+                    @if (entry()) {
+                      <span class="number">{{ moveNumber() }}</span>
+                    }
+                    {{ next.move }}
+                  </span>
+                  @if (entry() && next.comment) {
+                    <small>{{ next.comment }}</small>
+                  }
                 </button>
+                @if (entry()) {
+                  <button
+                    type="button"
+                    class="move-action"
+                    [attr.aria-label]="'Edit annotation for ' + next.move"
+                    title="Edit annotation"
+                    (click)="openEdit('annotation', next)"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                    >
+                      <path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="move-action remove"
+                    [attr.aria-label]="'Remove move ' + next.move"
+                    title="Remove move"
+                    (click)="openEdit('delete', next)"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                    >
+                      <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+                    </svg>
+                  </button>
+                }
               </li>
             }
           </ul>
         } @else {
-          <h2>End of line</h2>
+          <h2>{{ entry() && isRepertoireTurn() ? 'Add your move' : 'End of line' }}</h2>
+          @if (entry()) {
+            <p>Play a move on the board to extend this line.</p>
+          }
         }
+        <nav aria-label="Moves played" class="button-row played-moves" tabindex="-1" #playedMoves>
+          @for (node of displayedPath(); track $index; let index = $index; let last = $last) {
+            <button
+              type="button"
+              class="secondary"
+              [class.pending]="index >= path().length"
+              [attr.aria-current]="last ? 'step' : null"
+              (click)="rewind(index)"
+            >
+              {{ node.move ?? 'Start' }}
+            </button>
+          }
+        </nav>
       </div>
     </section>
   } @else {
@@ -144,3 +225,34 @@
     </p>
   }
 </main>
+
+<dialog #editDialog aria-labelledby="edit-move-title" (cancel)="closeEdit()">
+  @if (edit(); as draft) {
+    <h2 id="edit-move-title">
+      {{ draft.kind === 'annotation' ? 'Edit annotation for ' : 'Remove move '
+      }}{{ draft.move.move }}
+    </h2>
+    <form (submit)="submitEdit($event)">
+      @if (draft.kind === 'annotation') {
+        <label for="annotation">Annotation</label>
+        <textarea
+          id="annotation"
+          rows="4"
+          [formField]="annotationForm.comment"
+          autofocus
+        ></textarea>
+      } @else {
+        <p>Remove this move and all moves that follow it in this branch?</p>
+      }
+      @if (editError()) {
+        <p role="alert">{{ editError() }}</p>
+      }
+      <div class="button-row">
+        <button type="button" class="secondary" (click)="closeEdit()">Cancel</button>
+        <button type="submit">
+          {{ draft.kind === 'annotation' ? 'Save annotation' : 'Remove branch' }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

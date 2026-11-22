@@ -1,37 +1,92 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
-import { Chess, type Square } from 'chess.js';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Chess, type Move, type Square } from 'chess.js';
+import type { BoardMove } from './repertoire';
+
+const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
 @Component({
   selector: 'app-chessboard',
   imports: [NgOptimizedImage],
   template: `
     <figure aria-label="Chess position">
-      <div class="board" aria-hidden="true">
+      <div
+        class="board"
+        [attr.role]="editable() ? 'group' : null"
+        [attr.aria-label]="editable() ? 'Chessboard, ' + turn() + ' to move' : null"
+        [attr.aria-hidden]="editable() ? null : 'true'"
+      >
         @for (square of squares(); track square.label) {
-          <div [class.dark]="square.dark" [class.last-move]="square.lastMove">
+          <button
+            type="button"
+            [class.dark]="square.dark"
+            [class.last-move]="square.lastMove"
+            [class.selected]="selected() === square.label"
+            [class.destination]="destinations().has(square.label)"
+            [class.capture]="!!square.image"
+            [disabled]="!editable()"
+            [tabIndex]="editable() && square.label === focused() ? 0 : -1"
+            [attr.aria-label]="
+              square.description + (destinations().has(square.label) ? ', legal destination' : '')
+            "
+            [attr.aria-pressed]="selected() === square.label ? 'true' : null"
+            [draggable]="editable() && square.canMove"
+            (focus)="focused.set(square.label)"
+            (keydown)="onKey($event, $index)"
+            (click)="activate(square.label)"
+            (dragstart)="startDrag($event, square.label)"
+            (dragover)="allowDrop($event, square.label)"
+            (drop)="drop($event, square.label)"
+            (dragend)="dragging = false"
+          >
             @if (square.image; as image) {
-              <img [ngSrc]="image" alt="" fill loading="eager" />
+              <img [ngSrc]="image" alt="" fill loading="eager" draggable="false" />
             }
-            @if (square.showRank) {
-              <small class="rank">{{ square.label[1] }}</small>
-            }
-            @if (square.showFile) {
-              <small class="file">{{ square.label[0] }}</small>
-            }
-          </div>
+          </button>
         }
+        <div class="ranks" aria-hidden="true">
+          @for (rank of ranks(); track rank) {
+            <small>{{ rank }}</small>
+          }
+        </div>
+        <div class="files" aria-hidden="true">
+          @for (file of files(); track file) {
+            <small>{{ file }}</small>
+          }
+        </div>
       </div>
       <figcaption>
         FEN <code>{{ fen() }}</code>
       </figcaption>
     </figure>
+    <dialog #promotionDialog aria-label="Choose a promotion piece" (close)="promotion.set([])">
+      <h2>Promote pawn</h2>
+      <div class="promotion-choices">
+        @for (choice of promotion(); track choice.promotion) {
+          <button type="button" (click)="promote(choice)">{{ promotionName(choice) }}</button>
+        }
+        <button type="button" class="secondary" (click)="promotionDialog.close()">Cancel</button>
+      </div>
+    </dialog>
   `,
   styles: `
     figure {
       margin: 0;
     }
     .board {
+      position: relative;
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
       grid-template-rows: repeat(8, minmax(0, 1fr));
@@ -40,11 +95,21 @@ import { Chess, type Square } from 'chess.js';
       background: #f0d9b5;
       container-type: inline-size;
     }
-    .board > div {
+    .board > button {
       position: relative;
       display: grid;
       place-items: center;
       color: #1f2c29;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      opacity: 1;
+    }
+    .board > button:focus-visible {
+      z-index: 2;
+      outline: 3px solid #19251f;
+      outline-offset: -3px;
     }
     .board > .dark {
       background: #b58863;
@@ -52,21 +117,51 @@ import { Chess, type Square } from 'chess.js';
     .board > .last-move {
       box-shadow: inset 0 0 0 100vmax #9cc70080;
     }
+    .board > .selected {
+      box-shadow: inset 0 0 0 100vmax #14551e80;
+    }
+    .destination::after {
+      content: '';
+      position: absolute;
+      width: 25%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #19251f80;
+      pointer-events: none;
+    }
+    .destination.capture::after {
+      width: 100%;
+      border: 0.7cqw solid #19251f80;
+      background: transparent;
+    }
     img {
       object-fit: contain;
+      pointer-events: none;
     }
     small {
-      position: absolute;
       font: 700 2cqw/1 system-ui;
       color: #19251f;
     }
-    .rank {
-      top: 0.2rem;
-      left: 0.25rem;
+    .ranks,
+    .files {
+      display: grid;
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
     }
-    .file {
-      bottom: 0.2rem;
-      right: 0.25rem;
+    .ranks {
+      inset: 0 0 0 auto;
+      grid-template-rows: repeat(8, 1fr);
+    }
+    .ranks small {
+      padding: 0.2rem 0.25rem 0 0;
+    }
+    .files {
+      inset: auto 0 0 0;
+      grid-template-columns: repeat(8, 1fr);
+    }
+    .files small {
+      padding: 0 0 0.2rem 0.25rem;
     }
     figcaption {
       position: absolute;
@@ -76,15 +171,44 @@ import { Chess, type Square } from 'chess.js';
       clip-path: inset(50%);
       white-space: nowrap;
     }
+    .promotion-choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
   `,
 })
 export class Chessboard {
   readonly fen = input.required<string>();
   readonly flipped = input(false);
   readonly lastMove = input<readonly [Square, Square]>();
+  readonly editable = input(false);
+  readonly movePlayed = output<BoardMove>();
+
+  private readonly board = computed(() => new Chess(this.fen()));
+  protected readonly turn = computed(() => (this.board().turn() === 'w' ? 'White' : 'Black'));
+  private readonly legal = computed(() =>
+    this.editable() ? this.board().moves({ verbose: true }) : [],
+  );
+  protected readonly selected = linkedSignal(() => {
+    this.fen();
+    return null as Square | null;
+  });
+  private readonly selections = computed(() =>
+    this.legal().filter(({ from }) => from === this.selected()),
+  );
+  protected readonly destinations = computed(() => new Set(this.selections().map(({ to }) => to)));
+  protected readonly focused = linkedSignal<Square>(() => (this.flipped() ? 'h1' : 'a8'));
+  protected readonly files = computed(() => (this.flipped() ? 'hgfedcba' : 'abcdefgh'));
+  protected readonly ranks = computed(() => (this.flipped() ? '12345678' : '87654321'));
+  protected readonly promotion = signal<readonly Move[]>([]);
+  private readonly promotionDialog =
+    viewChild.required<ElementRef<HTMLDialogElement>>('promotionDialog');
+  private readonly injector = inject(Injector);
+  protected dragging = false;
 
   protected readonly squares = computed(() => {
-    const board = new Chess(this.fen()).board().flat();
+    const board = this.board().board().flat();
     if (this.flipped()) {
       board.reverse();
     }
@@ -92,17 +216,77 @@ export class Chessboard {
     return board.map((piece, index) => {
       const row = Math.floor(index / 8);
       const col = index % 8;
-      const files = this.flipped() ? 'hgfedcba' : 'abcdefgh';
-      const rank = this.flipped() ? row + 1 : 8 - row;
-      const label = files[col] + rank;
+      const label = (this.files()[col] + this.ranks()[row]) as Square;
       return {
         label,
+        description: piece
+          ? label + ', ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type]
+          : label + ', empty',
+        canMove: this.legal().some(({ from }) => from === label),
         lastMove: lastMove.has(label),
         dark: (row + col) % 2 === 1,
         image: piece ? 'pieces/' + piece.color + piece.type + '.svg' : null,
-        showRank: col === 0,
-        showFile: row === 7,
       };
     });
   });
+
+  protected activate(square: Square): void {
+    const moves = this.selections().filter(({ to }) => to === square);
+    if (moves.length === 1) {
+      this.selected.set(null);
+      this.movePlayed.emit(moves[0]);
+    } else if (moves.length > 1) {
+      this.promotion.set(moves);
+      afterNextRender(() => this.promotionDialog().nativeElement.showModal(), {
+        injector: this.injector,
+      });
+    } else {
+      const selectable = this.legal().some(({ from }) => from === square);
+      this.selected.set(selectable && this.selected() !== square ? square : null);
+    }
+  }
+
+  protected promotionName(move: Move): string {
+    return move.promotion ? pieceNames[move.promotion] : '';
+  }
+
+  protected promote(move: Move): void {
+    this.promotionDialog().nativeElement.close();
+    this.selected.set(null);
+    if (this.legal().some((legal) => legal.before === move.before && legal.san === move.san)) {
+      this.movePlayed.emit(move);
+    }
+  }
+
+  protected onKey(event: KeyboardEvent, index: number): void {
+    const offsets: Record<string, number> = {
+      ArrowUp: index >= 8 ? -8 : 0,
+      ArrowDown: index < 56 ? 8 : 0,
+      ArrowLeft: index % 8 > 0 ? -1 : 0,
+      ArrowRight: index % 8 < 7 ? 1 : 0,
+    };
+    if (event.key === 'Escape') this.selected.set(null);
+    if (!Object.hasOwn(offsets, event.key)) return;
+    event.preventDefault();
+    const square = event.currentTarget as HTMLElement;
+    const next = square.parentElement?.children[index + offsets[event.key]];
+    if (next instanceof HTMLElement) next.focus();
+  }
+
+  protected startDrag(event: DragEvent, square: Square): void {
+    event.dataTransfer?.setData('text/plain', square);
+    this.selected.set(square);
+    this.dragging = true;
+  }
+
+  protected allowDrop(event: DragEvent, square: Square): void {
+    if (this.dragging && this.destinations().has(square)) event.preventDefault();
+  }
+
+  protected drop(event: DragEvent, square: Square): void {
+    if (!this.dragging || !this.destinations().has(square)) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).focus();
+    this.activate(square);
+  }
 }

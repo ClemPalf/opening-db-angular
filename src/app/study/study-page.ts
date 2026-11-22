@@ -11,14 +11,24 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { form, FormField } from '@angular/forms/signals';
 import { Chess } from 'chess.js';
 import { RepertoireLibrary } from '../repertoires/repertoire-library';
 import { Chessboard } from './chessboard';
-import { DEMO_PGN, importRepertoire, StudyPosition } from './repertoire';
+import {
+  type BoardMove,
+  DEMO_PGN,
+  exportRepertoire,
+  importRepertoire,
+  moveNumber,
+  playMove,
+  type StudyPosition,
+  updatePosition,
+} from './repertoire';
 
 @Component({
   selector: 'app-study-page',
-  imports: [Chessboard, RouterLink],
+  imports: [Chessboard, FormField, RouterLink],
   templateUrl: './study-page.html',
   styleUrl: './study-page.css',
 })
@@ -39,7 +49,7 @@ export class StudyPage {
     try {
       return pgn === null
         ? { fen: new Chess().fen(), move: null, continuations: [] }
-        : importRepertoire(pgn ?? DEMO_PGN);
+        : importRepertoire(pgn ?? DEMO_PGN, pgn !== undefined);
     } catch {
       return null;
     }
@@ -49,12 +59,44 @@ export class StudyPage {
     const root = this.repertoire();
     return root ? [root] : [];
   });
-  protected readonly position = computed(() => this.path().at(-1));
+  protected readonly pending = linkedSignal({
+    source: this.repertoire,
+    computation: (): readonly StudyPosition[] => [],
+  });
+  protected readonly displayedPath = computed(() => [...this.path(), ...this.pending()]);
+  protected readonly position = computed(() => this.displayedPath().at(-1));
+  protected readonly lichessUrl = computed(() => {
+    const path = this.displayedPath();
+    const current = path.at(-1);
+    if (!current) return null;
+    let line: StudyPosition | undefined;
+    for (let index = path.length - 1; index >= 0; index--) {
+      const { fen, move } = path[index];
+      line = { fen, move, continuations: line ? [line] : [] };
+    }
+    const color = this.flipped() ? 'black' : 'white';
+    const pgn = line ? encodeURIComponent(exportRepertoire(line).trimEnd()) : '';
+    const analysis = 'https://lichess.org/analysis';
+    return path.length > 1 && pgn.length <= 5000
+      ? analysis + '/pgn/' + pgn + '?color=' + color
+      : analysis + '?fen=' + encodeURIComponent(current.fen) + '&color=' + color;
+  });
+  protected readonly moveNumber = computed(() => moveNumber(this.position()?.fen ?? ''));
   protected readonly isRepertoireTurn = computed(() => {
     const activeColor = this.position()?.fen.split(' ')[1];
     const repertoireColor = this.entry()?.side === 'black' ? 'b' : 'w';
     return activeColor === repertoireColor;
   });
+  protected readonly savableCount = computed(() =>
+    Math.max(0, this.pending().length - (this.isRepertoireTurn() ? 1 : 0)),
+  );
+  protected readonly editError = signal('');
+  protected readonly edit = signal<{ kind: 'annotation' | 'delete'; move: StudyPosition } | null>(
+    null,
+  );
+  private readonly annotation = signal({ comment: '' });
+  protected readonly annotationForm = form(this.annotation);
+  private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
 
   private readonly pageHeading = viewChild.required<ElementRef<HTMLElement>>('pageHeading');
   private readonly playedMoves = viewChild<ElementRef<HTMLElement>>('playedMoves');
@@ -119,7 +161,7 @@ export class StudyPage {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     switch (event.key.toLowerCase()) {
       case 'arrowleft':
-        if (this.path().length > 1) this.rewind(this.path().length - 2);
+        if (this.displayedPath().length > 1) this.rewind(this.displayedPath().length - 2);
         break;
       case 'arrowright':
         this.advance(false);
@@ -153,6 +195,106 @@ export class StudyPage {
     afterNextRender(() => this.playedMoves()?.nativeElement.focus(), { injector: this.injector });
   }
 
+  protected play(move: BoardMove): void {
+    const current = this.position();
+    if (!current || !this.entry()) return;
+    this.editError.set('');
+    const played = playMove(current.fen, move);
+    const known = current.continuations.find((next) => next.move === played.move);
+    if (known) this.path.update((path) => [...path, known]);
+    else this.pending.update((pending) => [...pending, played]);
+  }
+
+  protected savePending(): void {
+    const path = this.path();
+    const current = path.at(-1);
+    const count = this.savableCount();
+    if (!current || !count) return;
+    const saved = this.pending().slice(0, count);
+    const remaining = this.pending().slice(count);
+    let branch = saved[count - 1];
+    for (let index = count - 2; index >= 0; index--) {
+      branch = { ...saved[index], continuations: [branch] };
+    }
+    if (this.saveChanges({ ...current, continuations: [...current.continuations, branch] })) {
+      const updatedPath = [...this.path()];
+      let position = updatedPath.at(-1)?.continuations.at(-1);
+      while (position) {
+        updatedPath.push(position);
+        position = position.continuations[0];
+      }
+      this.path.set(updatedPath);
+      this.pending.set(remaining);
+      afterNextRender(() => this.playedMoves()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
+  protected discardPending(): void {
+    this.pending.set([]);
+    this.editError.set('');
+    afterNextRender(() => this.playedMoves()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected openEdit(kind: 'annotation' | 'delete', move: StudyPosition): void {
+    this.editError.set('');
+    this.annotation.set({ comment: move.comment ?? '' });
+    this.edit.set({ kind, move });
+    afterNextRender(() => this.editDialog().nativeElement.showModal(), { injector: this.injector });
+  }
+
+  protected closeEdit(): void {
+    this.editDialog().nativeElement.close();
+    this.edit.set(null);
+    this.editError.set('');
+  }
+
+  protected submitEdit(event: Event): void {
+    event.preventDefault();
+    const edit = this.edit();
+    const current = this.position();
+    if (!edit || !current?.continuations.includes(edit.move)) {
+      this.editError.set('This position changed. Close the dialog and try again.');
+      return;
+    }
+    const comment = this.annotation().comment.trim();
+    if (edit.kind === 'annotation' && /[{}]/.test(comment)) {
+      this.editError.set('PGN comments cannot contain curly braces.');
+      return;
+    }
+    const continuations =
+      edit.kind === 'delete'
+        ? current.continuations.filter((next) => next !== edit.move)
+        : current.continuations.map((next) =>
+            next === edit.move ? { ...next, comment: comment || undefined } : next,
+          );
+    if (this.saveChanges({ ...current, continuations })) {
+      this.closeEdit();
+      afterNextRender(() => this.playedMoves()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
+  private saveChanges(updated: StudyPosition): boolean {
+    const entry = this.entry();
+    if (!entry) return false;
+    const path = this.path();
+    const root = updatePosition(path, updated);
+    const indices = path.slice(1).map((node, index) => path[index].continuations.indexOf(node));
+    try {
+      this.library.saveStudy(entry, root);
+      const saved = this.repertoire();
+      if (saved) {
+        const restoredPath = [saved];
+        for (const index of indices) restoredPath.push(restoredPath.at(-1)!.continuations[index]);
+        this.path.set(restoredPath);
+      }
+      this.editError.set('');
+      return true;
+    } catch (error) {
+      this.editError.set(error instanceof Error ? error.message : 'Could not save changes.');
+      return false;
+    }
+  }
+
   protected advance(toEnd: boolean): void {
     const continuation = this.position()?.continuations[0];
     if (!continuation) return;
@@ -168,6 +310,8 @@ export class StudyPage {
   }
 
   protected rewind(index: number): void {
-    this.path.update((path) => path.slice(0, index + 1));
+    const savedLength = this.path().length;
+    this.pending.update((pending) => pending.slice(0, Math.max(0, index + 1 - savedLength)));
+    if (index < savedLength) this.path.update((path) => path.slice(0, index + 1));
   }
 }
