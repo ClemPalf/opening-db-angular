@@ -32,6 +32,7 @@ export class RepertoireList {
   protected readonly action = signal<Action>('create');
   protected readonly target = signal<SavedRepertoire | null>(null);
   protected readonly confirmingDelete = signal(false);
+  protected readonly exporting = signal(false);
   protected readonly error = signal('');
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   protected readonly sides = ['white', 'black'] as const;
@@ -46,6 +47,7 @@ export class RepertoireList {
     this.draft.set({ name: target?.name ?? '', side: target?.side ?? 'white', pgn: '' });
     this.editorForm().reset();
     this.confirmingDelete.set(false);
+    this.exporting.set(false);
     this.error.set('');
     afterNextRender(() => this.dialog().nativeElement.showModal(), { injector: this.injector });
   }
@@ -76,5 +78,29 @@ export class RepertoireList {
     this.error.set('');
     this.confirmingDelete.set(true);
     this.cancelButton().nativeElement.focus();
+  }
+
+  protected showExport(): void {
+    this.exporting.set(true);
+    afterNextRender(
+      () => {
+        const dialog = this.dialog().nativeElement;
+        const text = dialog.querySelector('textarea');
+        (text ?? dialog.querySelector('button'))?.focus();
+        text?.select();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected downloadPgn(pgn: string): void {
+    const document = this.dialog().nativeElement.ownerDocument;
+    const filename = (this.target()?.name ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim();
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([pgn], { type: 'application/x-chess-pgn' }));
+    link.href = url;
+    link.download = (filename || 'repertoire') + '.pgn';
+    link.click();
+    document.defaultView?.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }

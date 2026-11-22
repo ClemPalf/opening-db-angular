@@ -13,20 +13,22 @@ npm ci
 npm start
 ```
 
-Open [Chessbook locally](http://localhost:4200). Use **Create Repertoire** to name an empty white or black repertoire, or **Import PGN** to name a repertoire and paste one game with its variations. Open a card to study its lines. Its options button lets you rename or delete the repertoire. The empty list also links to a bundled demo. Choose `e4` and then `c5` to explore the Sicilian line.
+Open [Chessbook locally](http://localhost:4200). Use **Create Repertoire** to name an empty white or black repertoire, or **Import PGN** to name a repertoire and paste one game with its variations. Open a card to study and edit its lines. Its options button lets you rename or delete the repertoire, or copy or download the saved PGN. To bring the exported repertoire back, paste that PGN into **Import PGN** and choose a name and side. The empty list links to a read-only demo. Choose `e4` and then `c5` to explore the Sicilian line.
 
-Repertoires are saved on the current browser origin and profile in versioned local storage. Served deployments need HTTPS and an index.html fallback for study URLs. Clearing site data removes the saved library. The import accepts one game up to 75,000 characters, including comments, variations and a custom starting position. The browser uses native dialogs for creation, import and repertoire options.
+Select a piece to show its legal destinations, then select a destination. The board also supports desktop drag and drop. With focus on the board, the arrow keys move between squares, Enter or Space selects a square, and Escape clears the selection. Choose a piece when a pawn promotes. Playing a known move follows the existing branch. New moves stay in a draft until you select **Save**. Saving commits through the last move played by your repertoire's side. A trailing opponent move stays in the draft until you play a reply. Use the move row controls to edit an annotation or remove a move and all its descendants.
+
+Repertoires are saved on the current browser origin and profile in versioned local storage. Served deployments need HTTPS and an index.html fallback for study URLs. Clearing site data removes the saved library. The import accepts one game up to 75,000 characters, including move comments, numeric annotation glyphs, variations and a custom starting position. Saving an edit rewrites the PGN from the opening tree with normalized notation and an unfinished result. Game metadata such as player names, clocks and the original result is dropped on edit. PGN annotations accept plain text without curly braces. The browser uses native dialogs for repertoire options, move edits and promotion.
 
 ## How the code fits together
 
 1. [app.routes.ts](src/app/app.routes.ts) lazy-loads the library and study pages. A saved repertoire opens at its own study URL.
 2. [repertoire-library.ts](src/app/repertoires/repertoire-library.ts) validates the PGN before writing to browser storage and records the selected side and move count.
-3. [repertoire.ts](src/app/study/repertoire.ts) checks PGN moves with chess.js. Each position stores its FEN, incoming move, comment and next positions. Branches begin at the position before the move they replace.
-4. [study-page.ts](src/app/study/study-page.ts) uses signals to track the current line and board orientation. The breadcrumb returns to an earlier position, and [chessboard.ts](src/app/study/chessboard.ts) renders the resulting FEN.
+3. [repertoire.ts](src/app/study/repertoire.ts) checks PGN and coordinate moves with chess.js. Each position stores its FEN, incoming move, annotations and next positions. Branches begin at the position before the move they replace. The exporter writes the main line, its alternatives and any custom starting position.
+4. [study-page.ts](src/app/study/study-page.ts) uses signals to track the saved line, draft moves and board orientation. The breadcrumb returns to an earlier position, and [chessboard.ts](src/app/study/chessboard.ts) renders the resulting FEN and accepts legal board input.
 
 On desktop, drag the study divider or focus it and use the arrow keys to resize the board panel. Home and End set its minimum and maximum widths. At 700px and below, the study stacks the move panel beneath the board. With focus in the board controls, use Left and Right to step through the line, Home and End to jump, and F to flip. Board artwork uses [Colin M. L. Burnett’s Cburnett pieces](public/pieces/ATTRIBUTION.txt), the same set used by the Flutter board.
 
-The library follows the Flutter source for its list hierarchy, surface gradient, cards, side and move badges, and create and import controls. Settings and opening-mistake actions will appear when those workflows are available. The [migration backlog](ROADMAP.md) tracks editing, review, and the remaining study UI work.
+The library follows the Flutter source for its list hierarchy, surface gradient, cards, side and move badges, and create and import controls. The study toolbar opens the active line and board orientation on Lichess in a new tab. The link includes the moves played on the board. For a long line it opens the current position. In-app opening frequencies, engine suggestions, board drawings, review, settings and opening mistakes are tracked in the [migration backlog](ROADMAP.md).
 
 ## Checks
 
@@ -36,4 +38,6 @@ npm run test:ci
 npm run build
 ```
 
-The same checks run on pushes and pull requests. The current browser comparison used the Flutter source and the available move-panel reference captures. The full Flutter screens still need a live comparison at matching viewport sizes. Chrome checks covered the empty and populated library, import, and a study variation in light desktop and dark narrow layouts. Axe reported no violations in those sampled states. Tests cover PGN variations, custom starting positions, invalid imports, library persistence and study navigation.
+The same checks run on pushes and pull requests. The study comparison used an isolated Flutter widget render and Chromium at 1200 × 900, with the same synthetic repertoire and position in both themes. This verified the board, split proportions and panel geometry. Native window behavior, Flutter typography and icons, and matching narrow Flutter layouts still need comparison. The narrow browser layout stacks the panels.
+
+Chrome checks covered keyboard move entry, drag and drop with underpromotion, saving and reopening a branch, annotation and deletion, and PGN download and reimport. Axe reported no violations across seven sampled desktop and narrow states. The automated tests cover PGN variations and round trips, custom starting positions, invalid imports, library persistence, study navigation, staged saves, castling, en passant and underpromotion.

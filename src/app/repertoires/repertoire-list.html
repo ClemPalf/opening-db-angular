@@ -70,6 +70,8 @@
   <h2 id="editor-title">
     @if (confirmingDelete()) {
       Delete repertoire?
+    } @else if (exporting()) {
+      Export PGN
     } @else {
       @switch (action()) {
         @case ('create') {
@@ -84,60 +86,78 @@
       }
     }
   </h2>
-  <form (submit)="submit($event)">
-    @if (confirmingDelete()) {
-      <p>Delete “{{ target()?.name }}” and its saved moves from this browser?</p>
-    } @else {
-      <label for="repertoire-name">Name</label>
-      <input id="repertoire-name" type="text" [formField]="editorForm.name" autofocus />
-      @if (action() !== 'options') {
-        <fieldset>
-          <legend>Play as</legend>
-          <div class="side-choices">
-            @for (side of sides; track side) {
-              <label [class.selected]="editorForm.side().value() === side">
-                <input type="radio" [value]="side" [formField]="editorForm.side" />
-                {{ side }}
-              </label>
-            }
-          </div>
-        </fieldset>
-      }
-      @if (action() === 'import') {
-        <label for="repertoire-pgn">PGN</label>
-        <textarea
-          id="repertoire-pgn"
-          rows="5"
-          placeholder="1. e4 e5 2. Nf3"
-          [formField]="editorForm.pgn"
-        ></textarea>
+  @if (exporting()) {
+    @if (target(); as entry) {
+      @if (entry.moveCount && entry.pgn; as pgn) {
+        <textarea aria-label="Repertoire PGN" rows="8" readonly [value]="pgn"></textarea>
+        <div class="actions">
+          <button type="button" class="secondary" (click)="close()">Close</button>
+          <button type="button" (click)="downloadPgn(pgn)">Download PGN</button>
+        </div>
+      } @else {
+        <p>This repertoire has no moves to export yet.</p>
+        <button type="button" (click)="close()" autofocus>Close</button>
       }
     }
-    @if (error()) {
-      <p role="alert">{{ error() }}</p>
-    }
-    <div class="actions">
-      @if (target() && !confirmingDelete()) {
-        <button type="button" class="danger" (click)="confirmDelete()">Delete</button>
+  } @else {
+    <form (submit)="submit($event)">
+      @if (confirmingDelete()) {
+        <p>Delete “{{ target()?.name }}” and its saved moves from this browser?</p>
+      } @else {
+        <label for="repertoire-name">Name</label>
+        <input id="repertoire-name" type="text" [formField]="editorForm.name" autofocus />
+        @if (action() !== 'options') {
+          <fieldset>
+            <legend>Play as</legend>
+            <div class="side-choices">
+              @for (side of sides; track side) {
+                <label [class.selected]="editorForm.side().value() === side">
+                  <input type="radio" [value]="side" [formField]="editorForm.side" />
+                  {{ side }}
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+        @if (action() === 'import') {
+          <label for="repertoire-pgn">PGN</label>
+          <textarea
+            id="repertoire-pgn"
+            rows="5"
+            placeholder="1. e4 e5 2. Nf3"
+            [formField]="editorForm.pgn"
+          ></textarea>
+        }
       }
-      <button type="button" class="secondary cancel" #cancelButton (click)="close()">Cancel</button>
-      <button type="submit" [class.danger]="confirmingDelete()">
-        @if (confirmingDelete()) {
-          Delete repertoire
-        } @else {
-          @switch (action()) {
-            @case ('create') {
-              Create
-            }
-            @case ('import') {
-              Import
-            }
-            @case ('options') {
-              Rename
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <div class="actions">
+        @if (target() && !confirmingDelete()) {
+          <button type="button" class="secondary" (click)="showExport()">Export PGN</button>
+          <button type="button" class="danger" (click)="confirmDelete()">Delete</button>
+        }
+        <button type="button" class="secondary cancel" #cancelButton (click)="close()">
+          Cancel
+        </button>
+        <button type="submit" [class.danger]="confirmingDelete()">
+          @if (confirmingDelete()) {
+            Delete repertoire
+          } @else {
+            @switch (action()) {
+              @case ('create') {
+                Create
+              }
+              @case ('import') {
+                Import
+              }
+              @case ('options') {
+                Rename
+              }
             }
           }
-        }
-      </button>
-    </div>
-  </form>
+        </button>
+      </div>
+    </form>
+  }
 </dialog>
