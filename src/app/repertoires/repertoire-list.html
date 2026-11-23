@@ -1,6 +1,9 @@
 <main>
   <header class="toolbar">
     <h1 #heading tabindex="-1">Chessbook</h1>
+    @if (library.repertoires().length) {
+      <a class="mistakes" routerLink="/mistakes">Opening mistakes</a>
+    }
     <button type="button" class="tonal" (click)="open('import')">↑ Import PGN</button>
   </header>
 

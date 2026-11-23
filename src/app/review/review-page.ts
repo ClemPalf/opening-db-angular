@@ -84,7 +84,12 @@ export class ReviewPage {
     const root = importRepertoire(pgn, true);
     const moves = from ? from.split(' ') : [];
     const path = findStudyPath(root, moves);
-    return path.length === moves.length + 1 ? reviewPrompts(path, side) : [];
+    if (path.length !== moves.length + 1) return [];
+    if (this.query()?.get('only') === '1') {
+      const key = positionKey(path[path.length - 1].fen);
+      return reviewPrompts([root], side).filter((prompt) => prompt.key === key);
+    }
+    return reviewPrompts(path, side);
   });
   protected readonly session = linkedSignal({
     source: () => ({ id: this.id(), pgn: this.pgn(), query: this.query() }),

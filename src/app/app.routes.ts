@@ -18,5 +18,10 @@ export const routes: Routes = [
     path: 'review/:id',
     loadComponent: () => import('./review/review-page').then((page) => page.ReviewPage),
   },
+  {
+    path: 'mistakes',
+    loadComponent: () =>
+      import('./analysis/opening-mistakes-page').then((page) => page.OpeningMistakesPage),
+  },
   { path: '**', redirectTo: '' },
 ];

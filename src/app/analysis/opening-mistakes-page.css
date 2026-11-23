@@ -1,0 +1,46 @@
+.analysis {
+  max-width: 54rem;
+  margin-inline: auto;
+  padding: 8px;
+}
+
+form {
+  display: grid;
+  gap: 10px;
+}
+
+select {
+  padding: 12px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--field);
+  font: inherit;
+}
+
+form button {
+  justify-self: start;
+}
+
+form p {
+  margin: 0;
+}
+
+app-chessboard {
+  display: block;
+  max-width: 26rem;
+}
+
+.result-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.result-actions a {
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  color: var(--accent);
+}

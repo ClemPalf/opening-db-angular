@@ -27,11 +27,39 @@
 
 progress {
   width: 100%;
-  height: 8px;
-  accent-color: var(--accent);
+  height: 4px;
+  appearance: none;
+  border: 0;
+  background: var(--secondary-container);
+  color: var(--accent);
 }
 
-.stats,
+progress::-webkit-progress-bar {
+  background: var(--secondary-container);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.stats {
+  display: grid;
+  align-self: stretch;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--border) 80%, var(--panel));
+}
+
+.stats strong {
+  font-size: 1.375rem;
+}
+
+.stat-pills,
 .review-controls {
   display: flex;
   align-items: center;
@@ -42,14 +70,59 @@ progress {
 .stats span,
 .notice {
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.stat-pills span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.stat-pills i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font:
+    700 1rem/1 system-ui,
+    sans-serif;
+}
+
+.remaining {
+  background: #f6c64a;
+  color: #2d2200;
+}
+
+.correct {
+  background: #66c36f;
+  color: #06220a;
+}
+
+.incorrect {
+  background: #e45d5d;
+  color: #2b0808;
+}
+
+.hint {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
 }
 
 .review-controls {
+  width: 100%;
   margin-top: auto;
   padding-top: 12px;
+}
+
+.review-controls label {
+  margin-inline-start: auto;
 }
 
 .review-controls a,

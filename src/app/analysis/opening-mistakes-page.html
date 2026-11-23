@@ -1,0 +1,76 @@
+<main>
+  <header class="toolbar">
+    <a routerLink="/" aria-label="Back to repertoires">←</a>
+    <h1 #heading tabindex="-1">Opening mistakes</h1>
+  </header>
+  <div class="analysis">
+    <section class="card" aria-label="Compare a game">
+      @if (libraryError()) {
+        <p role="alert">{{ libraryError() }}</p>
+      }
+      <form (submit)="compare($event)">
+        <label for="mistakes-repertoire">Repertoire</label>
+        <select id="mistakes-repertoire" [formField]="gameForm.id">
+          <option value="">Select a repertoire</option>
+          @for (entry of entries(); track entry.id) {
+            <option [value]="entry.id" [disabled]="!entry.moveCount">
+              {{ entry.name }} · {{ entry.side }}
+            </option>
+          }
+        </select>
+        <label for="played-game">Game PGN</label>
+        <textarea
+          id="played-game"
+          [formField]="gameForm.pgn"
+          rows="6"
+          aria-describedby="game-help"
+        ></textarea>
+        <p id="game-help">
+          Paste one game you played as the repertoire side. The comparison stays in this tab.
+        </p>
+        @if (error()) {
+          <p role="alert">{{ error() }}</p>
+        }
+        <button type="submit">Compare opening</button>
+      </form>
+    </section>
+    @if (comparison(); as result) {
+      <section class="card" aria-labelledby="comparison-heading">
+        @if (result.outcome.deviation; as mistake) {
+          <h2 #resultHeading tabindex="-1" id="comparison-heading">First repertoire deviation</h2>
+          <p>
+            You played <strong>{{ mistake.played.move }}</strong> in this position.
+          </p>
+          <app-chessboard
+            [fen]="mistake.prompt.line.position.fen"
+            [lastMove]="mistake.prompt.line.position.moveSquares"
+            [flipped]="result.entry.side === 'black'"
+          />
+          <div class="result-actions">
+            <a
+              [routerLink]="['/review', result.entry.id]"
+              [queryParams]="{ from: result.path, only: 1 }"
+              >Review this move</a
+            >
+            <a [routerLink]="['/study', result.entry.id]" [queryParams]="{ position: result.path }"
+              >Open in repertoire</a
+            >
+          </div>
+        } @else {
+          <h2 #resultHeading tabindex="-1" id="comparison-heading">
+            {{
+              result.outcome.familiarPositions
+                ? 'No repertoire deviation found'
+                : 'No matching positions'
+            }}
+          </h2>
+          @if (result.outcome.familiarPositions) {
+            <p>Every move you played at a known position matched a saved reply.</p>
+          } @else {
+            <p>This game did not reach a position with a saved reply for your repertoire side.</p>
+          }
+        }
+      </section>
+    }
+  </div>
+</main>

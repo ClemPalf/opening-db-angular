@@ -227,3 +227,15 @@ fieldset {
   background: transparent;
   border-color: currentColor;
 }
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+.toolbar .mistakes {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: var(--accent);
+}
