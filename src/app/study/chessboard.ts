@@ -34,6 +34,7 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
             [class.dark]="square.dark"
             [class.last-move]="square.lastMove"
             [class.selected]="selected() === square.label"
+            [class.hinted]="hintSquare() === square.label"
             [class.destination]="destinations().has(square.label)"
             [class.capture]="!!square.image"
             [disabled]="!editable()"
@@ -105,6 +106,9 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
       border-radius: 0;
       background: transparent;
       opacity: 1;
+    }
+    .board > .hinted {
+      box-shadow: inset 0 0 0 4px #19251f;
     }
     .board > button:focus-visible {
       z-index: 2;
@@ -183,6 +187,7 @@ export class Chessboard {
   readonly flipped = input(false);
   readonly lastMove = input<readonly [Square, Square]>();
   readonly editable = input(false);
+  readonly hintSquare = input<Square>();
   readonly movePlayed = output<BoardMove>();
 
   private readonly board = computed(() => new Chess(this.fen()));

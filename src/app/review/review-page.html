@@ -1,0 +1,142 @@
+<main>
+  <header class="toolbar">
+    <a [routerLink]="entry() ? ['/study', id()] : ['/']" aria-label="Back to repertoire">←</a>
+    <h1 #heading tabindex="-1">
+      Review
+      @if (entry(); as saved) {
+        · {{ saved.name }}
+      }
+    </h1>
+    @if (position()) {
+      <button
+        type="button"
+        class="secondary flip"
+        aria-label="Flip board"
+        (click)="flipped.set(!flipped())"
+      >
+        ⇅
+      </button>
+      <a class="external-analysis" [href]="lichessUrl()" target="_blank" rel="noopener noreferrer"
+        >↗ Lichess</a
+      >
+    }
+  </header>
+  @if (prompt()) {
+    @if (position(); as current) {
+      <section
+        class="study"
+        aria-label="Repertoire review"
+        [style.--board-width.%]="split.width()"
+        #layout
+      >
+        <div class="board-pane review-board" id="review-board" #board>
+          <div class="board-frame">
+            <app-chessboard
+              [fen]="current.fen"
+              [flipped]="flipped()"
+              [lastMove]="current.moveSquares"
+              [hintSquare]="
+                session().usedHint && !session().result ? hintMove()?.moveSquares?.[0] : undefined
+              "
+              [editable]="!session().result"
+              (movePlayed)="play($event)"
+            />
+          </div>
+        </div>
+        <div
+          class="divider"
+          [appSplitResize]="layout"
+          #split="splitResize"
+          aria-controls="review-board"
+        ></div>
+        <section class="card review-card" aria-label="Session progress">
+          <div class="stats">
+            <span>{{ session().prompts.length - session().index }} remaining</span>
+            <span>{{ session().correct }} correct</span>
+            <span>{{ session().incorrect }} incorrect</span>
+            @if (session().skipped) {
+              <span>{{ session().skipped }} skipped</span>
+            }
+          </div>
+          <p>Move {{ session().index + 1 }} of {{ session().prompts.length }}</p>
+          <progress
+            aria-label="Review progress"
+            [value]="session().index"
+            [max]="session().prompts.length"
+          ></progress>
+          <h2>{{ entry()?.side === 'black' ? 'Black' : 'White' }} to move</h2>
+          <div role="status">
+            @if (session().feedback) {
+              <p class="notice">{{ session().feedback }}</p>
+            }
+            @if (session().usedHint && !session().result) {
+              <p class="notice">
+                Try a move from {{ hintMove()?.moveSquares?.[0] }}. {{ hintMove()?.comment }}
+              </p>
+            }
+            @if (session().result; as result) {
+              @if (result.comment) {
+                <p>{{ result.comment }}</p>
+              }
+            }
+          </div>
+          @if (error()) {
+            <p role="alert">{{ error() }}</p>
+          }
+          @if (session().result) {
+            <button type="button" #nextButton (click)="next()">Continue</button>
+          }
+          <div class="review-controls">
+            <a [routerLink]="['/study', id()]" [queryParams]="studyPosition()">Repertoire</a>
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="session().usedHint || !!session().result"
+              (click)="hint()"
+            >
+              Hint
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="!!session().result"
+              (click)="skip()"
+            >
+              Skip
+            </button>
+            <label
+              ><input
+                #auto
+                type="checkbox"
+                [checked]="autoAdvance()"
+                (change)="toggleAutoAdvance(auto.checked)"
+              />
+              Auto-advance</label
+            >
+          </div>
+        </section>
+      </section>
+    }
+  } @else {
+    <section class="card review-message">
+      @if (session().loadError) {
+        <h2 #resultHeading tabindex="-1">Review unavailable</h2>
+        <p role="alert">{{ session().loadError }}</p>
+      } @else if (session().prompts.length) {
+        <h2 #resultHeading tabindex="-1">Session complete</h2>
+        <p>
+          {{ session().index }} of {{ session().prompts.length }} moves reviewed.
+          {{ session().correct }} correct · {{ session().incorrect }} incorrect ·
+          {{ session().skipped }} skipped
+        </p>
+      } @else if (session().hasScope) {
+        <h2 #resultHeading tabindex="-1">Nothing due right now</h2>
+        <p>All positions for this repertoire are scheduled for later.</p>
+      } @else {
+        <h2 #resultHeading tabindex="-1">No moves to review</h2>
+        <p>Add moves for your side or start review from an earlier position.</p>
+      }
+      <a [routerLink]="entry() ? ['/study', id()] : ['/']">Back</a>
+    </section>
+  }
+</main>

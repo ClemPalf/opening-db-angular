@@ -2,6 +2,25 @@
   <header class="toolbar">
     <a routerLink="/" aria-label="Back to repertoires" title="Back to repertoires">←</a>
     <h1 #pageHeading tabindex="-1">{{ title() }}</h1>
+    @if (entry(); as saved) {
+      <div class="review-actions">
+        <details>
+          <summary>
+            Review
+            @if (reviewDue() !== null) {
+              <span>({{ reviewDue() }} due)</span>
+            }
+          </summary>
+          <a [routerLink]="['/review', saved.id]" [queryParams]="{ limit: 10 }">Review 10 moves</a>
+          <a [routerLink]="['/review', saved.id]">Review all due</a>
+        </details>
+        @if (!pending().length) {
+          <a [routerLink]="['/review', saved.id]" [queryParams]="{ from: reviewFrom() }"
+            >From here</a
+          >
+        }
+      </div>
+    }
     @if (lichessUrl(); as url) {
       <a
         class="external-analysis"
@@ -18,7 +37,7 @@
     <section
       class="study"
       aria-label="Repertoire study"
-      [style.--board-width.%]="boardWidth()"
+      [style.--board-width.%]="split.width()"
       #layout
     >
       <div class="board-pane" id="board-pane">
@@ -94,18 +113,9 @@
 
       <div
         class="divider"
-        role="separator"
-        tabindex="0"
-        aria-label="Board panel width"
-        aria-orientation="vertical"
+        [appSplitResize]="layout"
+        #split="splitResize"
         aria-controls="board-pane"
-        aria-valuemin="30"
-        aria-valuemax="70"
-        [attr.aria-valuenow]="boardWidth()"
-        (pointerdown)="startResize($event, layout)"
-        (pointermove)="resize($event)"
-        (lostpointercapture)="stopResize($event)"
-        (keydown)="resizeWithKeyboard($event)"
       ></div>
       <div class="card">
         <button

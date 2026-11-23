@@ -14,5 +14,9 @@ export const routes: Routes = [
     path: 'study',
     loadComponent: () => import('./study/study-page').then((page) => page.StudyPage),
   },
+  {
+    path: 'review/:id',
+    loadComponent: () => import('./review/review-page').then((page) => page.ReviewPage),
+  },
   { path: '**', redirectTo: '' },
 ];

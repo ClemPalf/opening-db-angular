@@ -10,11 +10,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { form, FormField } from '@angular/forms/signals';
 import { Chess } from 'chess.js';
 import { RepertoireLibrary } from '../repertoires/repertoire-library';
+import { ReviewStorage } from '../review/review-storage';
+import { findStudyPath, isDue, reviewPrompts, studyPathMoves } from '../review/review';
 import { Chessboard } from './chessboard';
+import { SplitResize } from './split-resize';
 import {
   type BoardMove,
   DEMO_PGN,
@@ -28,9 +31,9 @@ import {
 
 @Component({
   selector: 'app-study-page',
-  imports: [Chessboard, FormField, RouterLink],
+  imports: [Chessboard, FormField, RouterLink, SplitResize],
   templateUrl: './study-page.html',
-  styleUrl: './study-page.css',
+  styleUrls: ['./board-layout.css', './study-page.css'],
 })
 export class StudyPage {
   readonly id = input<string>();
@@ -54,10 +57,27 @@ export class StudyPage {
       return null;
     }
   });
+  private readonly reviewStorage = inject(ReviewStorage);
+  private readonly resume =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('position')?.split(' ') ?? [];
+  protected readonly reviewDue = computed(() => {
+    const root = this.repertoire();
+    const entry = this.entry();
+    if (!root || !entry) return 0;
+    const now = Date.now();
+    try {
+      return reviewPrompts([root], entry.side).filter(({ key }) =>
+        isDue(this.reviewStorage.read(entry.id, key), now),
+      ).length;
+    } catch {
+      return null;
+    }
+  });
+  protected readonly reviewFrom = computed(() => studyPathMoves(this.path()));
   protected readonly flipped = linkedSignal(() => this.entry()?.side === 'black');
   protected readonly path = linkedSignal<readonly StudyPosition[]>(() => {
     const root = this.repertoire();
-    return root ? [root] : [];
+    return root ? findStudyPath(root, this.resume) : [];
   });
   protected readonly pending = linkedSignal({
     source: this.repertoire,
@@ -101,60 +121,8 @@ export class StudyPage {
   private readonly pageHeading = viewChild.required<ElementRef<HTMLElement>>('pageHeading');
   private readonly playedMoves = viewChild<ElementRef<HTMLElement>>('playedMoves');
   private readonly injector = inject(Injector);
-  protected readonly boardWidth = signal(55);
-  private drag:
-    { pointerId: number; startX: number; startWidth: number; totalWidth: number } | undefined;
-
   constructor() {
     afterNextRender(() => this.pageHeading().nativeElement.focus());
-  }
-
-  protected startResize(event: PointerEvent, layout: HTMLElement): void {
-    if (event.button !== 0 || !event.isPrimary) return;
-    const separator = event.currentTarget as HTMLElement;
-    separator.setPointerCapture(event.pointerId);
-    this.drag = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startWidth: this.boardWidth(),
-      totalWidth: layout.clientWidth,
-    };
-  }
-
-  protected resize(event: PointerEvent): void {
-    const drag = this.drag;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    this.setBoardWidth(drag.startWidth + ((event.clientX - drag.startX) / drag.totalWidth) * 100);
-  }
-
-  protected stopResize(event: PointerEvent): void {
-    if (this.drag?.pointerId === event.pointerId) this.drag = undefined;
-  }
-
-  protected resizeWithKeyboard(event: KeyboardEvent): void {
-    let nextWidth: number;
-    switch (event.key) {
-      case 'ArrowLeft':
-        nextWidth = this.boardWidth() - 2;
-        break;
-      case 'ArrowRight':
-        nextWidth = this.boardWidth() + 2;
-        break;
-      case 'Home':
-        nextWidth = 30;
-        break;
-      case 'End':
-        nextWidth = 70;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    this.setBoardWidth(nextWidth);
-  }
-
-  private setBoardWidth(width: number): void {
-    this.boardWidth.set(Math.min(70, Math.max(30, Math.round(width))));
   }
 
   protected navigateWithKeyboard(event: KeyboardEvent): void {

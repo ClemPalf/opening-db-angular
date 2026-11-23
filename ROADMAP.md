@@ -6,7 +6,7 @@
 - [ ] Complete the study navigation panels as review and analysis land. The 1200 × 900 synthetic position comparison verified desktop board and panel geometry in both themes. Native typography, icons, and narrow layouts still need comparison.
 - [x] Add the Chessbook repertoire list. Create, import, rename, open and delete named repertoires with versioned browser persistence.
 - [x] Add legal moves to the repertoire from the board, edit annotations and remove branches, and export PGN that can be imported again. Stage drafts and save through the last move played by the repertoire side.
-- [ ] Add a study and review flow with the Flutter app's spaced-repetition rules and progress persistence.
+- [x] Practice due moves or a saved branch with position-based prompts, alternatives, hints, skips and the Flutter mastery and interval rules. Persist progress in browser storage. Review screen was checked against the Flutter source. Live review comparison remains open.
 - [x] Add keyboard shortcuts for study navigation and run the library, import and study flows and axe checks in Chrome.
 - [ ] Add repeatable browser checks for the completed core journeys.
 - [x] Open the current study line or position on Lichess with the selected board orientation.

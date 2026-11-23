@@ -17,18 +17,22 @@ Open [Chessbook locally](http://localhost:4200). Use **Create Repertoire** to na
 
 Select a piece to show its legal destinations, then select a destination. The board also supports desktop drag and drop. With focus on the board, the arrow keys move between squares, Enter or Space selects a square, and Escape clears the selection. Choose a piece when a pawn promotes. Playing a known move follows the existing branch. New moves stay in a draft until you select **Save**. Saving commits through the last move played by your repertoire's side. A trailing opponent move stays in the draft until you play a reply. Use the move row controls to edit an annotation or remove a move and all its descendants.
 
+From a saved study, open **Review** to practice 10 due positions or all due positions. **From here** practices the saved branch, including positions scheduled for later. Play any saved reply at the prompt. A hint highlights the first candidate's starting square and shows its comment, when present. **Skip** schedules an earlier review. **Continue** (also Space when focused) advances the session. Auto-advance is optional. Use **Repertoire** to reopen the prompt in study.
+
+Review uses the Flutter mastery gains, timing bands, wrong-answer and hint penalties, and the skip interval. The browser stores mastery and due date per repertoire and position in local storage. Transpositions share a schedule and accept the saved replies in scope. The browser keeps the board at the prompt after a wrong answer for an immediate retry. In-progress sessions restart on reload, with answered positions already saved. Progress belongs to the saved repertoire in this browser. PGN downloads carry the chess lines and annotations.
+
 Repertoires are saved on the current browser origin and profile in versioned local storage. Served deployments need HTTPS and an index.html fallback for study URLs. Clearing site data removes the saved library. The import accepts one game up to 75,000 characters, including move comments, numeric annotation glyphs, variations and a custom starting position. Saving an edit rewrites the PGN from the opening tree with normalized notation and an unfinished result. Game metadata such as player names, clocks and the original result is dropped on edit. PGN annotations accept plain text without curly braces. The browser uses native dialogs for repertoire options, move edits and promotion.
 
 ## How the code fits together
 
-1. [app.routes.ts](src/app/app.routes.ts) lazy-loads the library and study pages. A saved repertoire opens at its own study URL.
+1. [app.routes.ts](src/app/app.routes.ts) lazy-loads the library, study and review pages. A saved repertoire opens at its own study URL.
 2. [repertoire-library.ts](src/app/repertoires/repertoire-library.ts) validates the PGN before writing to browser storage and records the selected side and move count.
 3. [repertoire.ts](src/app/study/repertoire.ts) checks PGN and coordinate moves with chess.js. Each position stores its FEN, incoming move, annotations and next positions. Branches begin at the position before the move they replace. The exporter writes the main line, its alternatives and any custom starting position.
 4. [study-page.ts](src/app/study/study-page.ts) uses signals to track the saved line, draft moves and board orientation. The breadcrumb returns to an earlier position, and [chessboard.ts](src/app/study/chessboard.ts) renders the resulting FEN and accepts legal board input.
 
 On desktop, drag the study divider or focus it and use the arrow keys to resize the board panel. Home and End set its minimum and maximum widths. At 700px and below, the study stacks the move panel beneath the board. With focus in the board controls, use Left and Right to step through the line, Home and End to jump, and F to flip. Board artwork uses [Colin M. L. Burnett’s Cburnett pieces](public/pieces/ATTRIBUTION.txt), the same set used by the Flutter board.
 
-The library follows the Flutter source for its list hierarchy, surface gradient, cards, side and move badges, and create and import controls. The study toolbar opens the active line and board orientation on Lichess in a new tab. The link includes the moves played on the board. For a long line it opens the current position. In-app opening frequencies, engine suggestions, board drawings, review, settings and opening mistakes are tracked in the [migration backlog](ROADMAP.md).
+The library follows the Flutter source for its list hierarchy, surface gradient, cards, side and move badges, and create and import controls. The study toolbar opens the active line and board orientation on Lichess in a new tab. The link includes the moves played on the board. For a long line it opens the current position. In-app opening frequencies, engine suggestions, board drawings, settings and opening mistakes are tracked in the [migration backlog](ROADMAP.md).
 
 ## Checks
 
