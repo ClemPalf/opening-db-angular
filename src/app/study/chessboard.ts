@@ -13,24 +13,34 @@ import {
   viewChild,
 } from '@angular/core';
 import { Chess, type Move, type Square } from 'chess.js';
+import { BoardDrawings } from './board-drawings';
+import type { BoardMark } from './board-mark';
 import type { BoardMove } from './repertoire';
 
 const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
 @Component({
   selector: 'app-chessboard',
-  imports: [NgOptimizedImage],
+  imports: [NgOptimizedImage, BoardDrawings],
   template: `
     <figure aria-label="Chess position">
       <div
         class="board"
         [attr.role]="editable() ? 'group' : null"
-        [attr.aria-label]="editable() ? 'Chessboard, ' + turn() + ' to move' : null"
+        [attr.aria-label]="
+          drawing()
+            ? 'Draw on chessboard. Select two squares for an arrow or the same square twice for a circle.'
+            : editable()
+              ? 'Chessboard, ' + turn() + ' to move'
+              : null
+        "
+        #boardElement
         [attr.aria-hidden]="editable() ? null : 'true'"
       >
         @for (square of squares(); track square.label) {
           <button
             type="button"
+            [attr.data-square]="square.label"
             [class.dark]="square.dark"
             [class.last-move]="square.lastMove"
             [class.selected]="selected() === square.label"
@@ -43,10 +53,14 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
               square.description + (destinations().has(square.label) ? ', legal destination' : '')
             "
             [attr.aria-pressed]="selected() === square.label ? 'true' : null"
-            [draggable]="editable() && square.canMove"
+            [draggable]="editable() && !drawing() && square.canMove"
             (focus)="focused.set(square.label)"
             (keydown)="onKey($event, $index)"
             (click)="activate(square.label)"
+            (pointerdown)="startMark($event, square.label)"
+            (pointerup)="finishMark($event, square.label)"
+            (pointercancel)="cancelMark()"
+            (contextmenu)="suppressContext($event)"
             (dragstart)="startDrag($event, square.label)"
             (dragover)="allowDrop($event, square.label)"
             (drop)="drop($event, square.label)"
@@ -57,6 +71,7 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
             }
           </button>
         }
+        <app-board-drawings [marks]="marks()" [flipped]="flipped()" />
         <div class="ranks" aria-hidden="true">
           @for (rank of ranks(); track rank) {
             <small>{{ rank }}</small>
@@ -187,16 +202,21 @@ export class Chessboard {
   readonly flipped = input(false);
   readonly lastMove = input<readonly [Square, Square]>();
   readonly editable = input(false);
+  readonly marks = input<readonly BoardMark[]>([]);
+  readonly drawEnabled = input(false);
+  readonly drawing = input(false);
+  readonly markPlayed = output<BoardMark>();
   readonly hintSquare = input<Square>();
   readonly movePlayed = output<BoardMove>();
 
   private readonly board = computed(() => new Chess(this.fen()));
   protected readonly turn = computed(() => (this.board().turn() === 'w' ? 'White' : 'Black'));
   private readonly legal = computed(() =>
-    this.editable() ? this.board().moves({ verbose: true }) : [],
+    this.editable() && !this.drawing() ? this.board().moves({ verbose: true }) : [],
   );
   protected readonly selected = linkedSignal(() => {
     this.fen();
+    this.drawing();
     return null as Square | null;
   });
   private readonly selections = computed(() =>
@@ -207,10 +227,17 @@ export class Chessboard {
   protected readonly files = computed(() => (this.flipped() ? 'hgfedcba' : 'abcdefgh'));
   protected readonly ranks = computed(() => (this.flipped() ? '12345678' : '87654321'));
   protected readonly promotion = signal<readonly Move[]>([]);
+  private readonly boardElement = viewChild.required<ElementRef<HTMLElement>>('boardElement');
   private readonly promotionDialog =
     viewChild.required<ElementRef<HTMLDialogElement>>('promotionDialog');
   private readonly injector = inject(Injector);
   protected dragging = false;
+  private readonly markStart = linkedSignal(() => {
+    this.fen();
+    this.drawing();
+    return null as Square | null;
+  });
+  private rightStart: { square: Square; fen: string } | null = null;
 
   protected readonly squares = computed(() => {
     const board = this.board().board().flat();
@@ -224,9 +251,14 @@ export class Chessboard {
       const label = (this.files()[col] + this.ranks()[row]) as Square;
       return {
         label,
-        description: piece
-          ? label + ', ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type]
-          : label + ', empty',
+        description:
+          (piece
+            ? label + ', ' + (piece.color === 'w' ? 'white ' : 'black ') + pieceNames[piece.type]
+            : label + ', empty') +
+          this.marks()
+            .filter(({ from }) => from === label)
+            .map(({ from, to }) => (from === to ? ', circled' : ', arrow to ' + to))
+            .join(''),
         canMove: this.legal().some(({ from }) => from === label),
         lastMove: lastMove.has(label),
         dark: (row + col) % 2 === 1,
@@ -235,7 +267,41 @@ export class Chessboard {
     });
   });
 
+  focusBoard(): void {
+    this.boardElement().nativeElement.querySelector<HTMLElement>('button[tabindex="0"]')?.focus();
+  }
+
+  protected startMark(event: PointerEvent, square: Square): void {
+    if (event.button === 2 && this.drawEnabled()) {
+      this.rightStart = { square, fen: this.fen() };
+    }
+  }
+
+  protected finishMark(event: PointerEvent, square: Square): void {
+    if (event.button !== 2) return;
+    const start = this.rightStart;
+    this.rightStart = null;
+    if (this.drawEnabled() && start?.fen === this.fen()) {
+      this.markPlayed.emit({ from: start.square, to: square, color: 'G' });
+    }
+  }
+
+  protected cancelMark(): void {
+    this.rightStart = null;
+  }
+
+  protected suppressContext(event: MouseEvent): void {
+    if (this.drawEnabled() && event.button === 2 && !event.shiftKey) event.preventDefault();
+  }
+
   protected activate(square: Square): void {
+    if (this.drawing()) {
+      const from = this.markStart();
+      this.markStart.set(from ? null : square);
+      this.selected.set(from ? null : square);
+      if (from) this.markPlayed.emit({ from, to: square, color: 'G' });
+      return;
+    }
     const moves = this.selections().filter(({ to }) => to === square);
     if (moves.length === 1) {
       this.selected.set(null);
@@ -270,7 +336,10 @@ export class Chessboard {
       ArrowLeft: index % 8 > 0 ? -1 : 0,
       ArrowRight: index % 8 < 7 ? 1 : 0,
     };
-    if (event.key === 'Escape') this.selected.set(null);
+    if (event.key === 'Escape') {
+      this.selected.set(null);
+      this.markStart.set(null);
+    }
     if (!Object.hasOwn(offsets, event.key)) return;
     event.preventDefault();
     const square = event.currentTarget as HTMLElement;

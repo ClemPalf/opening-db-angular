@@ -44,6 +44,16 @@ describe('editing and exporting', () => {
     );
   });
 
+  it('preserves arrows and circled squares on the root, main line and alternatives', () => {
+    const root = importRepertoire(
+      '{Start [%cal Ge2e4]} 1. e4 {King pawn [%csl Ge4]} (1. d4 {[%cal Rd2d4]}) *',
+    );
+    expect(root.comment).toBe('Start');
+    expect(root.marks).toEqual([{ color: 'G', from: 'e2', to: 'e4' }]);
+    expect(root.continuations[0].marks).toEqual([{ color: 'G', from: 'e4', to: 'e4' }]);
+    expect(importRepertoire(exportRepertoire(root))).toEqual(root);
+  });
+
   it('applies castling, en passant and underpromotion and rejects illegal coordinates', () => {
     const castle = playMove('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', { from: 'e1', to: 'g1' });
     expect(castle.move).toBe('O-O');

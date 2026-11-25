@@ -13,9 +13,11 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { form, FormField } from '@angular/forms/signals';
 import { Chess } from 'chess.js';
+import { StudyAnalysis } from '../analysis/study-analysis';
 import { RepertoireLibrary } from '../repertoires/repertoire-library';
 import { ReviewStorage } from '../review/review-storage';
 import { findStudyPath, isDue, reviewPrompts, studyPathMoves } from '../review/review';
+import type { BoardMark } from './board-mark';
 import { Chessboard } from './chessboard';
 import { SplitResize } from './split-resize';
 import {
@@ -31,7 +33,7 @@ import {
 
 @Component({
   selector: 'app-study-page',
-  imports: [Chessboard, FormField, RouterLink, SplitResize],
+  imports: [Chessboard, FormField, RouterLink, SplitResize, StudyAnalysis],
   templateUrl: './study-page.html',
   styleUrls: ['./board-layout.css', './study-page.css'],
 })
@@ -110,6 +112,12 @@ export class StudyPage {
   protected readonly savableCount = computed(() =>
     Math.max(0, this.pending().length - (this.isRepertoireTurn() ? 1 : 0)),
   );
+  protected readonly drawing = signal(false);
+  protected readonly markStatus = linkedSignal(() => {
+    this.position()?.fen;
+    return '';
+  });
+  private readonly chessboard = viewChild(Chessboard);
   protected readonly editError = signal('');
   protected readonly edit = signal<{ kind: 'annotation' | 'delete'; move: StudyPosition } | null>(
     null,
@@ -171,6 +179,34 @@ export class StudyPage {
     const known = current.continuations.find((next) => next.move === played.move);
     if (known) this.path.update((path) => [...path, known]);
     else this.pending.update((pending) => [...pending, played]);
+  }
+
+  protected toggleDrawing(event: MouseEvent): void {
+    this.drawing.update((drawing) => !drawing);
+    this.markStatus.set('');
+    if (this.drawing() && event.detail === 0) {
+      afterNextRender(() => this.chessboard()?.focusBoard(), { injector: this.injector });
+    }
+  }
+
+  protected toggleMark(mark: BoardMark): void {
+    const position = this.position();
+    if (!position) return;
+    const marks = position.marks ?? [];
+    const existing = marks.find(({ from, to }) => from === mark.from && to === mark.to);
+    this.saveMarks(existing ? marks.filter((item) => item !== existing) : [...marks, mark]);
+  }
+
+  protected saveMarks(marks: readonly BoardMark[]): void {
+    const position = this.position();
+    if (!position || !this.entry()) return;
+    const updated = { ...position, marks };
+    if (this.pending().length) {
+      this.pending.update((pending) => [...pending.slice(0, -1), updated]);
+    } else if (!this.saveChanges(updated)) {
+      return;
+    }
+    this.markStatus.set(marks.length + (marks.length === 1 ? ' drawing' : ' drawings'));
   }
 
   protected savePending(): void {

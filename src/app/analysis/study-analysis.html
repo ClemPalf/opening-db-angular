@@ -1,0 +1,83 @@
+<details>
+  <summary #summary>Position analysis</summary>
+  <h2>Engine suggestions</h2>
+  <p>Quick local search, three half-moves deep. Scores are for the side to move.</p>
+  <button
+    type="button"
+    class="secondary"
+    (click)="analyze()"
+    [attr.aria-disabled]="scores() === 'running'"
+  >
+    Analyze position
+  </button>
+  <p role="status">
+    @switch (scores()) {
+      @case ('running') {
+        Analyzing position…
+      }
+      @case ('unavailable') {
+        Local analysis unavailable.
+      }
+      @case ('idle') {}
+      @default {
+        @if (suggestions().length) {
+          {{ suggestions().length }} suggestions
+        } @else {
+          This position is over.
+        }
+      }
+    }
+  </p>
+  @if (suggestions().length) {
+    <ol>
+      @for (suggestion of suggestions(); track suggestion.move.san) {
+        <li>
+          @if (editable()) {
+            <button type="button" class="secondary" (click)="play(suggestion.move)">
+              <strong>{{ suggestion.move.san }}</strong> {{ evaluation(suggestion.score) }}
+            </button>
+          } @else {
+            <strong>{{ suggestion.move.san }}</strong> {{ evaluation(suggestion.score) }}
+          }
+        </li>
+      }
+    </ol>
+  }
+  <h2>Opening frequencies</h2>
+  <form (submit)="loadSample($event)">
+    <label for="game-sample">Game sample (PGN)</label>
+    <textarea id="game-sample" rows="3" [formField]="sampleForm.sample"></textarea>
+    <button type="submit" class="secondary">Use game sample</button>
+  </form>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  @if (hasSample()) {
+    <p role="status">
+      @if (total()) {
+        {{ total() }} {{ total() === 1 ? 'game' : 'games' }} with a move from this position
+      } @else {
+        No sample games have a move from this position.
+      }
+    </p>
+    @if (observed().length) {
+      <ul>
+        @for (sample of observed(); track sample.move.san) {
+          <li>
+            @if (editable()) {
+              <button type="button" class="secondary" (click)="play(sample.move)">
+                <strong>{{ sample.move.san }}</strong> {{ percent(sample.games) }} ({{
+                  sample.games
+                }})
+              </button>
+            } @else {
+              <strong>{{ sample.move.san }}</strong> {{ percent(sample.games) }} ({{
+                sample.games
+              }})
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</details>

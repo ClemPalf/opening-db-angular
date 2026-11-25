@@ -205,3 +205,19 @@ dialog textarea {
 .review-actions details a + a {
   top: calc(100% + 52px);
 }
+
+.drawing-controls {
+  margin-top: 16px;
+}
+
+.drawing-controls button[aria-pressed='true'] {
+  background: var(--tonal);
+}
+
+.drawing-status {
+  margin: 8px 0 0;
+}
+
+.drawing-status:empty {
+  display: none;
+}

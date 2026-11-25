@@ -47,6 +47,10 @@
             [flipped]="flipped()"
             [lastMove]="current.moveSquares"
             [editable]="!!entry()"
+            [marks]="current.marks ?? []"
+            [drawEnabled]="!!entry()"
+            [drawing]="drawing()"
+            (markPlayed)="toggleMark($event)"
             (movePlayed)="play($event)"
           />
         </div>
@@ -227,6 +231,35 @@
             </button>
           }
         </nav>
+        @if (entry()) {
+          <div class="button-row drawing-controls">
+            <button
+              type="button"
+              class="secondary"
+              #drawButton
+              [attr.aria-pressed]="drawing()"
+              (click)="toggleDrawing($event)"
+            >
+              Draw on board
+            </button>
+            @if (current.marks?.length) {
+              <button type="button" class="secondary" (click)="saveMarks([]); drawButton.focus()">
+                Clear drawings
+              </button>
+            }
+          </div>
+          <p class="drawing-status" role="status">
+            @if (drawing()) {
+              Select two squares to draw an arrow, or the same square twice to circle it.
+            }
+            {{ markStatus() }}
+          </p>
+        }
+        <app-study-analysis
+          [fen]="current.fen"
+          [editable]="!!entry()"
+          (movePlayed)="play($event)"
+        />
       </div>
     </section>
   } @else {
