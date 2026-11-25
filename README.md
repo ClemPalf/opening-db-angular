@@ -2,7 +2,7 @@
 
 Study chess opening lines and their variations in the browser. Chessbook is an Angular port of the original Flutter app.
 
-Clément Palfroy created the original Flutter app to improve his chess by building and studying his opening repertoires. The Angular implementation is being developed with Codex.
+Clément Palfroy created the original Flutter app to improve his chess by building and studying his opening repertoires.
 
 ## Run locally
 
@@ -32,9 +32,13 @@ Repertoires are saved on the current browser origin and profile in versioned loc
 
 On desktop, drag the study divider or focus it and use the arrow keys to resize the board panel. Home and End set its minimum and maximum widths. At 700px and below, the study stacks the move panel beneath the board. With focus in the board controls, use Left and Right to step through the line, Home and End to jump, and F to flip. Board artwork uses [Colin M. L. Burnett’s Cburnett pieces](public/pieces/ATTRIBUTION.txt), the same set used by the Flutter board.
 
-The library follows the Flutter source for its list hierarchy, surface gradient, cards, side and move badges, and create and import controls. The study toolbar opens the active line and board orientation on Lichess in a new tab. The link includes the moves played on the board. For a long line it opens the current position. In-app opening frequencies, engine suggestions, board drawings and settings are tracked in the [migration backlog](ROADMAP.md). The Lichess opening explorer requires sign-in. [Lichess changelog](https://lichess.org/changelog)
+The library follows the Flutter surface gradient, cards, side and move badges, opening-mistake banner, and create and import controls. The study toolbar opens the active line and board orientation on Lichess in a new tab. The link includes the moves played on the board. For a long line it opens the current position.
 
-**Opening mistakes** in the library compares a pasted game with a saved repertoire. Choose the repertoire matching the side you played. The result finds the first move outside the repertoire at a known position and lets you practice that exact move or open it in study. The current tab holds the pasted game and comparison. The browser workflow replaces automatic Lichess and Chess.com account sync with a manual PGN check.
+Right-click a square to circle it or drag with the right mouse button to draw an arrow. **Draw on board** provides the same controls for touch and keyboard. Select two squares, or the same square twice for a circle. Repeat a drawing to remove it, or use **Clear drawings** to remove the position's drawings together. Saved drawings stay with the position and travel in PGN diagram annotations.
+
+Open **Position analysis** for two local tools. **Analyze position** searches three half-moves ahead in a browser worker and rates up to three legal suggestions using material, central squares and immediate mates. Use the Lichess link for deeper Stockfish analysis. **Use game sample** counts main-line replies in up to 200 pasted games, using the first 60 half-moves per game and counting each position once per game. Move percentages use only sample games that continued from the current position. The game sample stays in the open study page. Both tools let you play the result on the study board. Flutter uses native Stockfish and a rating-filtered Lichess frequency cache. The browser sample works without signing in to the [Lichess opening explorer](https://lichess.org/changelog). The browser currently has no one-click board-image clipboard export.
+
+**Review opening mistakes** in the library compares a pasted game with a saved repertoire. Choose the repertoire matching the side you played. The result finds the first move outside the repertoire at a known position and lets you practice that exact move or open it in study. The current tab holds the pasted game and comparison. The browser workflow replaces automatic Lichess and Chess.com account sync with a manual PGN check.
 
 ## Checks
 
@@ -44,8 +48,10 @@ npm run test:ci
 npm run build
 ```
 
-The same checks run on pushes and pull requests. The study comparison used an isolated Flutter widget render and Chromium at 1200 × 900, with the same synthetic repertoire and position in both themes. This verified the board, split proportions and panel geometry. Native window behavior, Flutter typography and icons, and matching narrow Flutter layouts still need comparison. The narrow browser layout stacks the panels.
+The same checks run on pushes and pull requests. To run the browser journeys and sampled axe checks against the production build, install Playwright Chromium once with `npx playwright-core install chromium`, then run `npm run test:browser`. Set `CHROME_BIN` to an installed Chrome executable to use it instead.
 
-Chrome checks covered keyboard move entry, drag and drop with underpromotion, saving and reopening a branch, annotation and deletion, and PGN download and reimport. Axe reported no violations across seven sampled desktop and narrow states. The automated tests cover PGN variations and round trips, custom starting positions, invalid imports, library persistence, study navigation, staged saves, castling, en passant and underpromotion.
+Chrome and the current Flutter widgets used the same synthetic repertoire at 1200 × 900. In Chrome, the study board was 598 × 598 at (31, 138), and the move panel began at (678, 66), matching the Flutter capture. The library banner and first card begin at the same heights. The browser uses its own text labels, focus styles, icons and native dialogs. At 390 × 844 the Flutter study keeps its split and overflows the toolbar, board controls and move rows. The browser stacks the panels and keeps controls within the viewport. Flutter test glyphs, incomplete piece rendering in desktop captures, and native desktop window behavior limit the visual comparison.
+
+Chrome checks covered keyboard move entry, drag and drop with underpromotion, saving and reopening a branch, annotation and deletion, and PGN download and reimport. Axe reported no violations across seven sampled desktop and narrow states. The automated tests cover PGN variations and round trips, drawings, custom starting positions, invalid imports, library persistence, study navigation, staged saves, castling, en passant, underpromotion, sample-game counts and forced mate.
 
 The review comparison used isolated Flutter widget captures and Chrome at 1200 × 900 with the same opening position in both themes. The board occupied the same 598 × 598 area and the split and panel edges aligned. The Flutter test renderer omitted the piece artwork and used test glyphs, which limits this comparison to layout and surfaces. Chrome also checked the narrow review layout, keyboard resizing and Continue, wrong moves, hints, skips, reload persistence and the opening-mistake handoff into review. Axe found zero violations across five sampled review and opening-mistake states.

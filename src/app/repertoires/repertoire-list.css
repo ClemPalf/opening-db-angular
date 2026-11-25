@@ -36,10 +36,14 @@ h2 {
   background: var(--surface-gradient);
 }
 
-ul {
+.library-content {
   grid-row: 2;
-  list-style: none;
   padding: 8px 16px 88px;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
   margin: 0;
 }
 
@@ -232,10 +236,23 @@ fieldset {
   flex-wrap: wrap;
 }
 
-.toolbar .mistakes {
-  display: inline-flex;
+.mistakes {
+  display: flex;
   align-items: center;
-  min-height: 44px;
-  padding-inline: 10px;
-  color: var(--accent);
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mistakes:hover {
+  text-decoration: underline;
+}
+
+.mistakes svg {
+  width: 20px;
 }
