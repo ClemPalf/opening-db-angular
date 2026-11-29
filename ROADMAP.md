@@ -12,6 +12,6 @@
 - [x] Open the current study line or position on Lichess with the selected board orientation.
 - [x] Compare a pasted game against a saved repertoire and practice its first opening deviation. The README describes the manual PGN workflow in place of automatic account sync.
 - [x] Add board drawings with PGN round trips, local move suggestions, and frequencies from an imported game sample. The README describes browser differences for Stockfish, the Lichess frequency cache, account sync and clipboard export.
-- [ ] Publish the clean-install release to GitHub main and verify its remote head.
+- [x] Publish the clean-install release to GitHub main and verify its remote head.
 
 Each item can be split into small runnable changes. Check new behavior against the corresponding Flutter feature.
