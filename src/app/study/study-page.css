@@ -2,11 +2,38 @@
   padding-inline: 16px;
 }
 
+.study {
+  --surface-high: #d0dbed;
+}
+
+@media (prefers-color-scheme: dark) {
+  .study {
+    --surface-high: #2e3b58;
+  }
+}
+
+@media (min-width: 701px) and (min-height: 540px) {
+  main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  .study,
+  .study .card {
+    min-height: 0;
+  }
+
+  .study .card {
+    overflow: auto;
+  }
+}
+
 h2 {
   font:
     600 1.375rem/1.28 system-ui,
     sans-serif;
-  margin: 16px 0 12px;
+  margin: 16px 0;
 }
 p {
   color: var(--muted);
@@ -19,7 +46,7 @@ p {
   width: fit-content;
   gap: 4px;
   margin: 24px auto 0;
-  padding: 10px 12px;
+  padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--panel);
@@ -28,19 +55,16 @@ p {
 .board-controls button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 50%;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
-  font:
-    1.25rem/1 system-ui,
-    sans-serif;
 }
 
 .board-controls .flip {
-  margin-inline-start: 4px;
+  margin-inline-start: 8px;
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -54,12 +78,41 @@ p {
   margin: -16px -16px 12px;
   padding: 0 16px;
   color: var(--ink);
-  background: var(--divider);
+  background: var(--surface-high);
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 19px 19px 0 0;
-  font-family: system-ui, sans-serif;
+  font:
+    600 1rem system-ui,
+    sans-serif;
   text-align: start;
+}
+
+.panel-back:disabled {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.panel-back:focus-visible {
+  outline-offset: -4px;
+}
+
+.toolbar svg,
+.board-controls svg,
+.panel-back svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toolbar .external-analysis svg,
+.panel-back svg {
+  width: 18px;
+  height: 18px;
 }
 
 .button-row {
@@ -84,30 +137,24 @@ p {
   display: flex;
   align-items: center;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 12px;
 }
 
 .move-list .move {
   flex: 1;
   min-width: 0;
-  padding: 15px;
-  color: var(--ink);
+  padding: 14px 16px;
+  color: inherit;
   background: transparent;
   text-align: start;
   font:
     600 1rem/1.25 system-ui,
     sans-serif;
+  border-radius: 11px;
 }
 
 .move-list button:hover {
-  background: var(--divider);
-}
-
-.move-list .move > span {
-  display: inline-block;
-  border-radius: 8px;
-  background: var(--divider);
-  padding: 10px 12px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
 }
 
 .move-list .primary {
@@ -119,11 +166,35 @@ p {
   margin-inline-end: 4px;
 }
 
+.opponent-moves .move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.opponent-moves .notation {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-high);
+}
+
 .move small {
   display: block;
   overflow-wrap: anywhere;
   margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
   font-weight: 400;
+}
+
+.opponent-moves small {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
 }
 
 .move-action {

@@ -68,6 +68,77 @@ async function play(page, from, to) {
   await destination.press('Enter');
 }
 
+test('slide pieces on adjacent moves and respect reduced motion', async () => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  try {
+    await page.addInitScript(() => {
+      const animate = HTMLElement.prototype.animate;
+      window.pieceSlides = [];
+      HTMLElement.prototype.animate = function (frames, options) {
+        const animation = animate.call(this, frames, options);
+        const square = this.closest('[data-square]')?.dataset.square;
+        if (square && this instanceof HTMLImageElement) {
+          window.pieceSlides.push([
+            square,
+            animation.effect.getKeyframes()[0].transform,
+            animation.effect.getTiming().duration,
+          ]);
+        }
+        return animation;
+      };
+    });
+
+    await page.goto(origin + '/study');
+    const next = page.getByRole('button', { name: 'Next move' });
+    const previous = page.getByRole('button', { name: 'Previous move' });
+    await next.click();
+    await page.locator('[data-square="e4"] img').waitFor();
+    await previous.click();
+    await page.locator('[data-square="e2"] img').waitFor();
+    await page.getByRole('button', { name: 'Flip board' }).click();
+    await next.click();
+    await page.locator('[data-square="e4"] img').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.pieceSlides), [
+      ['e4', 'translate(0%, 200%)', 150],
+      ['e2', 'translate(0%, -200%)', 150],
+      ['e4', 'translate(0%, -200%)', 150],
+    ]);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await previous.click();
+    await page.locator('[data-square="e2"] img').waitFor();
+    assert.equal(await page.evaluate(() => window.pieceSlides.length), 3);
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(origin);
+    await importPgn(
+      page,
+      'Castling',
+      '[SetUp "1"]\n[FEN "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]\n\n1. O-O O-O-O *',
+    );
+    await page.getByRole('link', { name: /Castling/ }).click();
+    await page.getByRole('button', { name: 'Go to end of line' }).click();
+    await page.locator('[data-square="c8"] img').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.pieceSlides), []);
+
+    await previous.click();
+    await page.locator('[data-square="e8"] img').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.pieceSlides), [
+      ['e8', 'translate(-200%, 0%)', 150],
+      ['a8', 'translate(300%, 0%)', 150],
+    ]);
+    await page.getByRole('button', { name: 'Go to start' }).click();
+    await page.locator('[data-square="e1"]').dragTo(page.locator('[data-square="g1"]'));
+    await page.locator('[data-square="f1"] img').waitFor();
+    assert.deepEqual((await page.evaluate(() => window.pieceSlides)).slice(-2), [
+      ['h1', 'translate(-200%, 0%)', 150],
+      ['f1', 'translate(200%, 0%)', 150],
+    ]);
+  } finally {
+    await page.close();
+  }
+});
+
 test('edit, draw, export and reimport a repertoire on desktop', async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   try {

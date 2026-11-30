@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   ElementRef,
@@ -15,6 +16,7 @@ import {
 import { Chess, type Move, type Square } from 'chess.js';
 import { BoardDrawings } from './board-drawings';
 import type { BoardMark } from './board-mark';
+import { boardTransition } from './board-transition';
 import type { BoardMove } from './repertoire';
 
 const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -102,13 +104,16 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
       margin: 0;
     }
     .board {
+      --light-square: #f0d9b6;
+      --dark-square: #b58863;
+      --legal-destination: #34412e;
       position: relative;
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
       grid-template-rows: repeat(8, minmax(0, 1fr));
       aspect-ratio: 1;
       overflow: hidden;
-      background: #f0d9b5;
+      background: var(--light-square);
       container-type: inline-size;
     }
     .board > button {
@@ -131,13 +136,13 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
       outline-offset: -3px;
     }
     .board > .dark {
-      background: #b58863;
+      background: var(--dark-square);
     }
     .board > .last-move {
       box-shadow: inset 0 0 0 100vmax #9cc70080;
     }
     .board > .selected {
-      box-shadow: inset 0 0 0 100vmax #14551e80;
+      box-shadow: inset 0 0 0 100vmax #14551e60;
     }
     .destination::after {
       content: '';
@@ -145,12 +150,12 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
       width: 25%;
       aspect-ratio: 1;
       border-radius: 50%;
-      background: #19251f80;
+      background: var(--legal-destination);
       pointer-events: none;
     }
     .destination.capture::after {
       width: 100%;
-      border: 0.7cqw solid #19251f80;
+      border: clamp(2px, 0.7cqw, 4px) solid var(--legal-destination);
       background: transparent;
     }
     img {
@@ -158,8 +163,10 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
       pointer-events: none;
     }
     small {
-      font: 700 2cqw/1 system-ui;
-      color: #19251f;
+      font:
+        700 0.625rem/1 system-ui,
+        sans-serif;
+      color: #50351f;
     }
     .ranks,
     .files {
@@ -173,14 +180,18 @@ const pieceNames = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
       grid-template-rows: repeat(8, 1fr);
     }
     .ranks small {
-      padding: 0.2rem 0.25rem 0 0;
+      padding: 2px 2px 0 0;
     }
     .files {
       inset: auto 0 0 0;
       grid-template-columns: repeat(8, 1fr);
     }
     .files small {
-      padding: 0 0 0.2rem 0.25rem;
+      padding: 0 0 2px 2px;
+    }
+    .ranks small:nth-child(odd),
+    .files small:nth-child(odd) {
+      color: #171009;
     }
     figcaption {
       position: absolute;
@@ -232,12 +243,58 @@ export class Chessboard {
     viewChild.required<ElementRef<HTMLDialogElement>>('promotionDialog');
   private readonly injector = inject(Injector);
   protected dragging = false;
+  private droppedMove: Move | undefined;
   private readonly markStart = linkedSignal(() => {
     this.fen();
     this.drawing();
     return null as Square | null;
   });
   private rightStart: { square: Square; fen: string } | null = null;
+
+  constructor() {
+    let previous: { position: Chess; flipped: boolean } | undefined;
+    afterRenderEffect({
+      write: (onCleanup) => {
+        const position = this.board();
+        const flipped = this.flipped();
+        const board = this.boardElement().nativeElement;
+        const before = previous;
+        previous = { position, flipped };
+        const drop = this.droppedMove;
+        this.droppedMove = undefined;
+        if (
+          !before ||
+          before.flipped !== flipped ||
+          board.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ) {
+          return;
+        }
+
+        const transition = boardTransition(before.position, position);
+        if (!transition) return;
+        const { move, forward, slides } = transition;
+        const dropped = forward && drop?.before === move.before && drop.after === move.after;
+        for (const [index, slide] of slides.entries()) {
+          if (index === 0 && dropped) continue;
+          const from = forward ? slide.from : slide.to;
+          const to = forward ? slide.to : slide.from;
+          const image = board.querySelector<HTMLImageElement>(`[data-square="${to}"] img`);
+          if (!image?.animate) continue;
+          const direction = flipped ? -1 : 1;
+          const x = (from.charCodeAt(0) - to.charCodeAt(0)) * direction * 100;
+          const y = (Number(to[1]) - Number(from[1])) * direction * 100;
+          const animation = image.animate(
+            [
+              { transform: `translate(${x}%, ${y}%)`, zIndex: 1 },
+              { transform: 'translate(0%, 0%)', zIndex: 1 },
+            ],
+            { duration: 150, easing: 'cubic-bezier(0.645, 0.045, 0.355, 1)' },
+          );
+          onCleanup(() => animation.cancel());
+        }
+      },
+    });
+  }
 
   protected readonly squares = computed(() => {
     const board = this.board().board().flat();
@@ -294,7 +351,8 @@ export class Chessboard {
     if (this.drawEnabled() && event.button === 2 && !event.shiftKey) event.preventDefault();
   }
 
-  protected activate(square: Square): void {
+  protected activate(square: Square, fromDrop = false): void {
+    this.droppedMove = undefined;
     if (this.drawing()) {
       const from = this.markStart();
       this.markStart.set(from ? null : square);
@@ -304,6 +362,7 @@ export class Chessboard {
     }
     const moves = this.selections().filter(({ to }) => to === square);
     if (moves.length === 1) {
+      if (fromDrop) this.droppedMove = moves[0];
       this.selected.set(null);
       this.movePlayed.emit(moves[0]);
     } else if (moves.length > 1) {
@@ -361,6 +420,6 @@ export class Chessboard {
     if (!this.dragging || !this.destinations().has(square)) return;
     event.preventDefault();
     (event.currentTarget as HTMLElement).focus();
-    this.activate(square);
+    this.activate(square, true);
   }
 }

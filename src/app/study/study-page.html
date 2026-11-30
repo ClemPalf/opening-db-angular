@@ -1,6 +1,8 @@
 <main>
   <header class="toolbar">
-    <a routerLink="/" aria-label="Back to repertoires" title="Back to repertoires">←</a>
+    <a routerLink="/" aria-label="Back to repertoires" title="Back to repertoires">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7" /></svg>
+    </a>
     <h1 #pageHeading tabindex="-1">{{ title() }}</h1>
     @if (entry(); as saved) {
       <div class="review-actions">
@@ -28,8 +30,12 @@
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Analyze on Lichess (opens in a new tab)"
-        ><span aria-hidden="true">↗</span> Lichess</a
       >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M14 4h6v6m0-6-9 9m9 0v7H4V4h7" />
+        </svg>
+        Lichess
+      </a>
     }
   </header>
 
@@ -69,7 +75,7 @@
             [disabled]="displayedPath().length === 1"
             (click)="rewind(0)"
           >
-            <span aria-hidden="true">⇤</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6v12m11-12-6 6 6 6" /></svg>
           </button>
           <button
             type="button"
@@ -79,7 +85,7 @@
             [disabled]="displayedPath().length === 1"
             (click)="rewind(displayedPath().length - 2)"
           >
-            <span aria-hidden="true">‹</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
           </button>
           <button
             type="button"
@@ -89,7 +95,7 @@
             [disabled]="!current.continuations.length"
             (click)="advance(false)"
           >
-            <span aria-hidden="true">›</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
           </button>
           <button
             type="button"
@@ -99,7 +105,7 @@
             [disabled]="!current.continuations.length"
             (click)="advance(true)"
           >
-            <span aria-hidden="true">⇥</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6v12M7 6l6 6-6 6" /></svg>
           </button>
           <button
             type="button"
@@ -110,7 +116,9 @@
             [attr.aria-pressed]="flipped()"
             (click)="flipped.set(!flipped())"
           >
-            <span aria-hidden="true">⇅</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M8 19V5m-4 4 4-4 4 4m4-4v14m-4-4 4 4 4-4" />
+            </svg>
           </button>
         </nav>
       </div>
@@ -128,7 +136,8 @@
           [disabled]="displayedPath().length === 1"
           (click)="rewind(displayedPath().length - 2); playedMoves.focus()"
         >
-          <span aria-hidden="true">←</span> Back
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7" /></svg>
+          Back
         </button>
         @if (current.comment; as comment) {
           <p>{{ comment }}</p>
@@ -159,11 +168,11 @@
                 : 'Choose a move to prepare for'
             }}
           </h2>
-          <ul class="move-list">
+          <ul class="move-list" [class.opponent-moves]="!isRepertoireTurn()">
             @for (next of current.continuations; track $index; let first = $first) {
               <li [class.primary]="first && isRepertoireTurn()">
                 <button type="button" class="move" (click)="choose(next)">
-                  <span>
+                  <span class="notation">
                     @if (entry()) {
                       <span class="number">{{ moveNumber() }}</span>
                     }
